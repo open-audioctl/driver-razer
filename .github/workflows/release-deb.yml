@@ -1,0 +1,28 @@
+name: Release .deb
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach .deb to (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    uses: open-audioctl/.github/.github/workflows/release-deb.yml@main
+    with:
+      kind: driver
+      pkg_name: open-audioctl-driver-razer
+      pkg_desc: "Razer audio devices (V4 HID/BLE, FOTA) driver for open-audioctl"
+      driver_vendor: razer
+      has_udev: true
+      extra_depends: "open-audioctl (>= 1.0.0)"
+      release_tag: ${{ inputs.tag }}

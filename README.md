@@ -22,6 +22,15 @@ yay -S open-audioctl-driver-razer
 
 This pulls in `open-audioctl` automatically, installs the driver binary, `/usr/share/open-audioctl/drivers/razer.toml`, and the `uaccess` udev rule under `/usr/lib/udev/rules.d/70-open-audioctl-driver-razer.rules`.
 
+### Ubuntu / Debian (`.deb`)
+
+Download the `.deb` package for Ubuntu 24.04+ / Debian 13+ from [GitHub Releases](https://github.com/open-audioctl/driver-razer/releases/latest) (requires `open-audioctl`):
+
+```bash
+curl -fLO https://github.com/open-audioctl/driver-razer/releases/download/v1.0.0/open-audioctl-driver-razer_1.0.0-1_amd64.deb
+sudo apt install ./open-audioctl-driver-razer_1.0.0-1_amd64.deb
+```
+
 ### Building from source
 
 From this repository, with sibling `contract/` and `driver-common/` repositories, configure the local SDK and build on Linux. Install the development packages for D-Bus, libudev, and OpenSSL, plus `pkg-config`.
