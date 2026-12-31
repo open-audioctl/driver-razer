@@ -1,0 +1,27 @@
+[package]
+name = "open-audioctl-razer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "OS-agnostic Razer V4 HID/BLE and Airoha FOTA protocol library for open-audioctl"
+readme = "../README.md"
+keywords = ["audio", "earbuds", "bluetooth", "protocol"]
+categories = ["multimedia::audio", "hardware-support"]
+
+[lints]
+workspace = true
+
+[dependencies]
+open-audioctl-airoha = { workspace = true }
+open-audioctl-contract = { workspace = true }
+open-audioctl-transport = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+zip = { workspace = true }
+
+[dev-dependencies]
+open-audioctl-transport = { workspace = true, features = ["test-util"] }
+sha2 = { workspace = true }
+tokio = { workspace = true }

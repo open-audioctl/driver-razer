@@ -1,0 +1,5 @@
+# Razer Hammerhead V3 HyperSpeed USB 2.4 GHz Dongle (interface 03: V4 HID + Airoha RACE)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0a61", IMPORT{builtin}="usb_id", ENV{ID_USB_INTERFACE_NUM}=="03", TAG+="uaccess"
+
+# Razer Hammerhead V3 HyperSpeed Charging Case (interface unverified; driver validates Report ID 0x02 before any write)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0a63", TAG+="uaccess"
