@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use open_audioctl_conformance::verify_driver_conformance;
+use open_audioctl_conformance::{validate_manifest_toml, verify_driver_conformance};
 use std::time::Instant;
 
 use open_audioctl_airoha::HEADER_SIZE;
@@ -87,6 +87,110 @@ async fn razer_driver_passes_strict_v1_conformance_with_real_manifest() {
     verify_driver_conformance(&driver, MANIFEST_TOML, &candidates)
         .await
         .expect("razer driver must pass strict Draft 2020-12 v1 conformance");
+}
+
+#[test]
+fn bluetooth_probe_requires_a_live_endpoint_and_consistent_model_evidence() {
+    const FULL: &str = "Razer Hammerhead V3 HyperSpeed";
+    const A2DP: &str = "0000110B-0000-1000-8000-00805F9B34FB";
+    const HFP: &str = "0000111e-0000-1000-8000-00805f9b34fb";
+    const HSP: &str = "00001108-0000-1000-8000-00805f9b34fb";
+    const V4: &str = "52401523-F97C-7F90-0E7F-6C6F4E36DB1C";
+    let driver = RazerDriver::fixture(None).expect("fixture driver");
+    let manifest = validate_manifest_toml(MANIFEST_TOML).expect("manifest");
+
+    let candidate = |original: &str, services: &[&str], nickname: &str| {
+        let mut device = bt_candidate("bt:00:11:22:33:44:55", "00:11:22:33:44:55", true);
+        let DiscoveredTransport::Bluetooth {
+            name, alias, uuids, ..
+        } = &mut device.transport
+        else {
+            unreachable!()
+        };
+        original.clone_into(name);
+        *alias = Some(nickname.to_owned());
+        *uuids = services.iter().copied().map(str::to_owned).collect();
+        device
+    };
+
+    for (name, uuid) in [(FULL, A2DP), ("rzr hhv3", HFP), ("RZR HHV3", HSP), ("", V4)] {
+        let device = candidate(name, &[uuid], "My earbuds");
+        assert!(manifest.matches(&device), "prefilter: {device:?}");
+        let bindings = driver.probe_devices(&[device]);
+        assert_eq!(bindings.len(), 1, "{name} / {uuid}");
+        assert_eq!(bindings[0].descriptor.model, "hammerhead-v3-hyperspeed");
+    }
+
+    assert!(!manifest.matches(&candidate("Razer Hammerhead V2", &[A2DP], "My earbuds")));
+    assert!(!manifest.matches(&candidate(FULL, &[], FULL)));
+
+    let mut blocked = candidate(FULL, &[V4], FULL);
+    if let DiscoveredTransport::Bluetooth { blocked, .. } = &mut blocked.transport {
+        *blocked = true;
+    }
+    for device in [
+        candidate("Razer Hammerhead", &[A2DP], FULL),
+        candidate("Razer Hammerhead V2", &[V4, HFP], FULL),
+        candidate("Razer Hammerhead V3 HyperSpeed Pro", &[A2DP], FULL),
+        candidate("RZR HHV30", &[HFP], FULL),
+        candidate("Unknown", &[A2DP], FULL),
+        candidate("", &[HSP], FULL),
+        candidate(FULL, &[], FULL),
+        candidate(FULL, &["110b"], FULL),
+        bt_candidate("bt:00:11:22:33:44:55", "00:11:22:33:44:55", false),
+        blocked,
+    ] {
+        let bindings = driver.probe_devices(std::slice::from_ref(&device));
+        assert!(bindings.is_empty(), "{device:?}");
+    }
+}
+
+#[test]
+fn probe_distinguishes_composite_dongles_and_standalone_charging_case() {
+    let driver = RazerDriver::fixture(None).expect("fixture driver");
+    let manifest = validate_manifest_toml(MANIFEST_TOML).expect("manifest");
+    let mut second = dongle_candidate("usb:1532:0a61:1-3:if3", 3);
+    if let DiscoveredTransport::UsbHid { sysfs_port, .. } = &mut second.transport {
+        *sysfs_port = Some("1-3".to_owned());
+    }
+    let composite = dongle_candidate("usb:1532:0a61:1-1:if0", 0);
+    let mut unknown = dongle_candidate("usb:1532:0a61:1-1:unknown", 3);
+    if let DiscoveredTransport::UsbHid {
+        interface_number, ..
+    } = &mut unknown.transport
+    {
+        *interface_number = None;
+    }
+    let first = dongle_candidate("usb:1532:0a61:1-1:if3", 3);
+    assert!(!manifest.matches(&composite));
+    assert!(!manifest.matches(&unknown));
+    assert!(manifest.matches(&first));
+    let bindings = driver.probe_devices(&[composite, first, unknown, second]);
+    assert_eq!(bindings.len(), 2);
+    assert_ne!(bindings[0].descriptor.id, bindings[1].descriptor.id);
+    for id in ["usb:1532:0a61:1-1:if3", "usb:1532:0a61:1-3:if3"] {
+        assert!(
+            bindings
+                .iter()
+                .any(|b| b.background && b.endpoint_ids == [id])
+        );
+    }
+
+    let case = case_candidate("usb:1532:0a63:1-2:if0");
+    assert!(manifest.matches(&case));
+    let bindings = driver.probe_devices(std::slice::from_ref(&case));
+    assert_eq!(bindings.len(), 1);
+    assert!(!bindings[0].background);
+    let endpoints = ResolvedEndpoints::from_matched(&MatchedDevice {
+        binding: bindings.into_iter().next().expect("case binding"),
+        candidates: vec![case],
+    });
+    assert_eq!(
+        endpoints.case_endpoint_id.as_deref(),
+        Some("usb:1532:0a63:1-2:if0")
+    );
+    assert!(endpoints.usb_endpoint_id.is_none());
+    assert!(endpoints.bt_mac.is_none());
 }
 
 #[test]

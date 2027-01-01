@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "models": [
+    {
+      "slug": "hammerhead-v3-hyperspeed",
+      "capabilities": [
+        "noiseControl",
+        "equalizer"
+      ],
+      "rules": [
+        {
+          "match": 0,
+          "role": "dongle"
+        },
+        {
+          "match": 2,
+          "role": "headset",
+          "names": [
+            "Razer Hammerhead V3 HyperSpeed",
+            "RZR HHV3"
+          ],
+          "allowUnnamed": true
+        },
+        {
+          "match": 3,
+          "role": "headset",
+          "names": [
+            "Razer Hammerhead V3 HyperSpeed",
+            "RZR HHV3"
+          ],
+          "requireAudio": true
+        }
+      ]
+    }
+  ]
+}

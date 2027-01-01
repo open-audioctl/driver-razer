@@ -17,6 +17,13 @@ pub const HAMMERHEAD_V3_CASE_PID: u16 = 0x0a63;
 /// Razer V4 BLE GATT primary service UUID.
 pub const RAZER_V4_BLE_SERVICE_UUID: &str = "52401523-f97c-7f90-0e7f-6c6f4e36db1c";
 
+// Audio Sink, Hands-Free and Headset services advertised by Bluetooth Classic endpoints.
+const AUDIO_SERVICE_UUIDS: [&str; 3] = [
+    "0000110b-0000-1000-8000-00805f9b34fb",
+    "0000111e-0000-1000-8000-00805f9b34fb",
+    "00001108-0000-1000-8000-00805f9b34fb",
+];
+
 /// Razer V4 BLE GATT write characteristic UUID.
 pub const RAZER_V4_BLE_WRITE_UUID: &str = "52401524-f97c-7f90-0e7f-6c6f4e36db1c";
 
@@ -65,7 +72,7 @@ pub struct ModelSpec {
     pub case_pid: u16,
     /// Razer V4 BLE GATT service UUID.
     pub ble_service_uuid: &'static str,
-    /// Case-insensitive Bluetooth advertised name/alias prefixes.
+    /// Manifest prefixes that must match the complete advertised name during probe.
     pub bt_name_prefixes: &'static [&'static str],
     /// Whether offline `mode-dry-run` frame synthesis is supported.
     pub mode_dry_run: bool,
@@ -84,7 +91,7 @@ pub const HAMMERHEAD_V3_HYPERSPEED: ModelSpec = ModelSpec {
     dongle_interface: HAMMERHEAD_V3_DONGLE_INTERFACE,
     case_pid: HAMMERHEAD_V3_CASE_PID,
     ble_service_uuid: RAZER_V4_BLE_SERVICE_UUID,
-    bt_name_prefixes: &["Razer Hammerhead", "RZR HHV3"],
+    bt_name_prefixes: &["Razer Hammerhead V3 HyperSpeed", "RZR HHV3"],
     mode_dry_run: false,
     modes: &["anc", "ambient", "off"],
 };
@@ -102,8 +109,8 @@ pub fn find_by_slug(slug: &str) -> Option<&'static ModelSpec> {
 
 /// Classify a [`DiscoveredDevice`] candidate against supported Razer models without I/O.
 ///
-/// Rejects wrong USB interfaces on the 2.4 GHz dongle and ignores generic Airoha Bluetooth
-/// devices that neither expose the Razer V4 GATT UUID nor match a Razer product name prefix.
+/// A connected, unblocked Bluetooth endpoint must advertise a compatible service and
+/// an exact model name. Only the V4 service can identify an unnamed endpoint.
 #[must_use]
 pub fn classify_candidate(
     candidate: &DiscoveredDevice,
@@ -129,20 +136,29 @@ pub fn classify_candidate(
             None
         }
         DiscoveredTransport::Bluetooth {
-            name, alias, uuids, ..
+            name,
+            uuids,
+            connected: true,
+            blocked: false,
+            ..
         } => {
-            let name_low = name.to_ascii_lowercase();
-            let alias_low = alias.as_deref().map(str::to_ascii_lowercase);
+            let name = name.trim();
             for spec in MODELS {
-                let has_uuid = uuids
-                    .iter()
-                    .any(|u| u.eq_ignore_ascii_case(spec.ble_service_uuid));
-                let has_name = spec.bt_name_prefixes.iter().any(|prefix| {
-                    let pl = prefix.to_ascii_lowercase();
-                    name_low.starts_with(&pl)
-                        || alias_low.as_deref().is_some_and(|a| a.starts_with(&pl))
-                });
-                if has_uuid || has_name {
+                if !name.is_empty()
+                    && !spec
+                        .bt_name_prefixes
+                        .iter()
+                        .any(|model| name.eq_ignore_ascii_case(model))
+                {
+                    continue;
+                }
+                if uuids.iter().any(|uuid| {
+                    uuid.eq_ignore_ascii_case(spec.ble_service_uuid)
+                        || (!name.is_empty()
+                            && AUDIO_SERVICE_UUIDS
+                                .iter()
+                                .any(|audio| uuid.eq_ignore_ascii_case(audio)))
+                }) {
                     return Some((spec, RazerEndpointRole::Bluetooth));
                 }
             }
@@ -230,13 +246,17 @@ mod tests {
             Some(("hammerhead-v3-hyperspeed", RazerEndpointRole::ChargingCase))
         );
 
-        let bt_short_name = bt_candidate("RZR HHV3", Vec::new(), Some("bluetooth:v0094p0004d0100"));
+        let bt_short_name = bt_candidate(
+            "  rzr hhV3 ",
+            vec!["0000110b-0000-1000-8000-00805f9b34fb"],
+            Some("bluetooth:v0094p0004d0100"),
+        );
         assert_eq!(
             classify_candidate(&bt_short_name).map(|(s, r)| (s.slug, r)),
             Some(("hammerhead-v3-hyperspeed", RazerEndpointRole::Bluetooth))
         );
 
-        let bt_uuid_only = bt_candidate("Custom Earbuds", vec![RAZER_V4_BLE_SERVICE_UUID], None);
+        let bt_uuid_only = bt_candidate(" ", vec![RAZER_V4_BLE_SERVICE_UUID], None);
         assert_eq!(
             classify_candidate(&bt_uuid_only).map(|(s, r)| (s.slug, r)),
             Some(("hammerhead-v3-hyperspeed", RazerEndpointRole::Bluetooth))
