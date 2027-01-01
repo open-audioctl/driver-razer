@@ -1373,7 +1373,7 @@ dependencies = [
 
 [[package]]
 name = "open-audioctl-driver-razer"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "base64 0.23.1",
  "open-audioctl-airoha",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "open-audioctl-razer"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "open-audioctl-airoha",
  "open-audioctl-contract",

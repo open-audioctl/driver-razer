@@ -3,6 +3,11 @@
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2027-01-01
+
+### Changed
+- Distinguish Hammerhead V3 HyperSpeed receivers, charging cases and Bluetooth headsets. Other Hammerhead generations and renamed devices no longer match.
+
 ## [1.1.2] - 2026-12-31
 
 ### Fixed
